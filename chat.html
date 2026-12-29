@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#09111f" />
+    <meta name="description" content="Your live UMe conversation room." />
+    <title>Chat room · UMe</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./chat.css" />
+  </head>
+  <body class="chat-page">
+    <div class="chat-shell">
+      <header class="chat-header">
+        <a class="brand" href="./index.html" aria-label="Back to UMe home">
+          <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
+          <span>UMe</span>
+        </a>
+
+        <div class="chat-header-center">
+          <span class="session-pill"><i></i><span id="session-state">Session active</span></span>
+          <span class="session-mode" id="session-mode">10 free minutes</span>
+        </div>
+
+        <div class="chat-header-actions">
+          <button class="icon-button" id="theme-toggle" aria-label="Toggle light mode" title="Toggle theme">
+            <svg class="icon sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg>
+            <svg class="icon moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.7 6.7 0 0 0 21 12.8Z"></path></svg>
+          </button>
+          <a class="exit-link" href="./index.html">Exit room <span>×</span></a>
+        </div>
+      </header>
+
+      <main class="chat-main">
+        <section class="room-column" aria-label="Video chat room">
+          <div class="room-toolbar">
+            <div>
+              <span class="trust-kicker">LIVE ROOM</span>
+              <h1>Someone new <span class="room-spark">✦</span></h1>
+            </div>
+            <div class="room-topic"><span class="topic-dot"></span><span id="room-topic">Music &amp; late-night thoughts</span></div>
+          </div>
+
+          <div class="video-room">
+            <div class="remote-stage">
+              <div class="ambient-orb orb-a"></div><div class="ambient-orb orb-b"></div>
+              <div class="stage-topline"><span class="connection-chip"><i></i> Connected</span><span id="remote-location">Pune, India · 2 km away</span></div>
+              <div class="remote-person person-stranger large-person"><span class="person-face"></span><span class="person-body"></span></div>
+              <div class="remote-nameplate"><strong id="remote-name">Aarav</strong><span id="remote-interest">Film nerd · chai enthusiast</span></div>
+              <button class="stage-report" id="report-button" aria-label="Report this person">⚑ <span>Report</span></button>
+            </div>
+            <div class="local-stage">
+              <div class="local-stage-top"><span>You</span><span class="camera-off-label" id="local-camera-label">Camera off</span></div>
+              <div class="abstract-person person-you"><span class="person-face"></span><span class="person-body"></span></div>
+              <div class="local-stage-bottom"><span class="local-status-dot"></span> You’re private</div>
+            </div>
+          </div>
+
+          <div class="room-controls">
+            <div class="control-set">
+              <button class="room-control is-off" id="mic-toggle" aria-label="Turn microphone on" aria-pressed="false"><span>⌁</span><small>Mute</small></button>
+              <button class="room-control is-off" id="camera-toggle" aria-label="Turn camera on" aria-pressed="false"><span>▣</span><small>Camera</small></button>
+              <button class="room-control" id="speaker-toggle" aria-label="Turn speaker off" aria-pressed="true"><span>◖</span><small>Speaker</small></button>
+            </div>
+            <div class="room-actions">
+              <button class="end-button" id="end-button">End chat</button>
+              <button class="next-button" id="next-button">Next person <span>→</span></button>
+            </div>
+          </div>
+          <div class="room-footer-note"><span class="shield-mini">✦</span> Don’t share personal details. If something feels off, leave and report.</div>
+        </section>
+
+        <aside class="chat-sidebar" aria-label="Conversation panel">
+          <div class="sidebar-heading"><div><span class="trust-kicker">YOUR CONVERSATION</span><h2>Say hey.</h2></div><span class="sidebar-live"><i></i> Live</span></div>
+          <div class="time-card"><div><span class="time-kicker">TIME LEFT</span><strong id="session-timer">10:00</strong></div><span class="time-caption" id="timer-caption">ad-supported session</span></div>
+
+          <div class="conversation" id="conversation" aria-live="polite">
+            <div class="system-message"><span class="message-spark">✦</span><p>You’re connected. Start with something easy — a song, a place, or a question.</p></div>
+            <div class="stranger-message"><span class="message-avatar">A</span><div><small>Aarav</small><p>Hey! What’s something good you’ve watched lately?</p></div></div>
+          </div>
+
+          <form class="message-form" id="message-form">
+            <label class="sr-only" for="message-input">Type a message</label>
+            <input id="message-input" autocomplete="off" maxlength="160" placeholder="Type something kind…" />
+            <button type="submit" aria-label="Send message">↑</button>
+          </form>
+
+          <div class="sidebar-divider"></div>
+          <div class="interest-block"><span class="trust-kicker">YOU HAVE IN COMMON</span><div class="interest-chips"><span>Indie films</span><span>Travel</span><span>Good playlists</span></div></div>
+          <div class="safety-box"><span class="safety-symbol">✦</span><div><strong>Keep it comfortable</strong><p>You’re always one tap away from leaving or reporting.</p></div></div>
+        </aside>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-dot"></span><span id="toast-message">You’re connected — say hey 👋</span></div>
+    <script src="./chat.js"></script>
+  </body>
+</html>

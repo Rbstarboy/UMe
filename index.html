@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0d1727" />
+    <meta
+      name="description"
+      content="UMe is a friendly, fast way to meet someone new on a random video chat."
+    />
+    <title>UMe — meet someone new</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="brand" href="#top" aria-label="UMe home">
+          <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
+          <span>UMe</span>
+        </a>
+
+        <nav class="desktop-nav" aria-label="Primary navigation">
+          <a href="#how-it-works">How it works</a>
+          <a href="#safety">Safety first</a>
+          <a href="#pricing">Pricing</a>
+        </nav>
+
+        <div class="header-actions">
+          <span class="live-status"><i></i><span id="online-count">18,492</span> online</span>
+          <button class="icon-button" id="theme-toggle" aria-label="Toggle light mode" title="Toggle theme">
+            <svg class="icon sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg>
+            <svg class="icon moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.7 6.7 0 0 0 21 12.8Z"></path></svg>
+          </button>
+          <button class="text-button" id="login-button">Log in</button>
+        </div>
+      </header>
+
+      <main id="top">
+        <section class="hero section-container">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-dot"></span> A little closer to the world</div>
+            <h1>Meet someone<br /><em>you didn't expect.</em></h1>
+            <p class="hero-description">A warm, spontaneous way to have real conversations with people around you and across the world.</p>
+
+            <div class="hero-actions">
+              <button class="primary-button large" id="start-button">
+                <span class="button-icon">↗</span>
+                Start matching
+              </button>
+              <button class="secondary-button large" id="ad-button">
+                <span class="mini-play">▶</span>
+                Watch 1 ad · get 10 min
+              </button>
+            </div>
+            <p class="microcopy"><span class="shield-mini">✦</span> No sign-up needed · Your camera stays off until you say so</p>
+
+            <div class="social-proof">
+              <div class="avatar-stack" aria-hidden="true">
+                <span class="avatar avatar-one">A</span>
+                <span class="avatar avatar-two">R</span>
+                <span class="avatar avatar-three">S</span>
+                <span class="avatar avatar-four">K</span>
+              </div>
+              <div><strong>4.8 / 5</strong><span>from 12k+ conversations this week</span></div>
+            </div>
+          </div>
+
+          <div class="hero-visual" aria-label="UMe matching preview">
+            <div class="visual-glow glow-one"></div>
+            <div class="visual-glow glow-two"></div>
+            <div class="match-card">
+              <div class="match-card-top">
+                <div class="match-label"><span class="pulse-dot"></span><span id="match-status">Ready to meet</span></div>
+                <div class="match-meta"><span class="small-lock">⌁</span> Private by default</div>
+              </div>
+              <div class="video-grid">
+                <div class="video-tile you-tile">
+                  <div class="tile-top"><span>You</span><span class="camera-off">⌁</span></div>
+                  <div class="abstract-person person-you"><span class="person-face"></span><span class="person-body"></span></div>
+                  <div class="tile-bottom"><span class="tile-state">Camera off</span></div>
+                </div>
+                <div class="video-tile stranger-tile">
+                  <div class="tile-top"><span>Someone new</span><span class="flag">✦</span></div>
+                  <div class="abstract-person person-stranger"><span class="person-face"></span><span class="person-body"></span></div>
+                  <div class="tile-bottom"><span class="location-dot"></span><span>Somewhere in the world</span></div>
+                </div>
+              </div>
+              <div class="match-controls">
+                <div class="control-group">
+                  <button class="round-control muted" aria-label="Microphone off">⌁</button>
+                  <button class="round-control" aria-label="Camera off">▣</button>
+                  <button class="round-control" aria-label="More options">•••</button>
+                </div>
+                <button class="skip-button" id="skip-button">Find someone else <span>→</span></button>
+              </div>
+            </div>
+            <div class="floating-note note-top"><span class="note-icon coral">✦</span><div><strong>Kindness is the vibe</strong><small>Community-led, always.</small></div></div>
+            <div class="floating-note note-bottom"><span class="note-icon mint">◌</span><div><strong>120+ countries</strong><small>One curious world.</small></div></div>
+          </div>
+        </section>
+
+        <section class="trust-row section-container" id="safety">
+          <div class="trust-intro"><span class="trust-kicker">BUILT FOR BETTER MOMENTS</span><p>Good conversations start with feeling safe enough to be yourself.</p></div>
+          <div class="trust-items">
+            <div class="trust-item"><span class="trust-icon coral-bg">✦</span><div><strong>Respect is the rule</strong><span>Smart reporting tools</span></div></div>
+            <div class="trust-item"><span class="trust-icon blue-bg">⌁</span><div><strong>Camera on your terms</strong><span>Start audio-first if you like</span></div></div>
+            <div class="trust-item"><span class="trust-icon yellow-bg">↗</span><div><strong>Skip in one tap</strong><span>Keep it light, keep moving</span></div></div>
+          </div>
+        </section>
+
+        <section class="steps section-container" id="how-it-works">
+          <div class="section-heading"><div><span class="trust-kicker">THREE EASY STEPS</span><h2>Conversation, without the awkward setup.</h2></div><p>Come as you are. Leave whenever you want.</p></div>
+          <div class="step-grid">
+            <article class="step-card"><span class="step-number">01</span><div class="step-icon pink-icon">✦</div><h3>Set your vibe</h3><p>Choose a language and a few interests. We’ll find the common ground.</p><span class="step-arrow">↗</span></article>
+            <article class="step-card featured-step"><span class="step-number">02</span><div class="step-icon blue-icon">◌</div><h3>Say hey</h3><p>Jump into a spontaneous chat. Your face and voice are always your choice.</p><span class="step-arrow">↗</span></article>
+            <article class="step-card"><span class="step-number">03</span><div class="step-icon yellow-icon">→</div><h3>Keep the good ones</h3><p>Swap socials or move on with one tap. No pressure, no weird lingering.</p><span class="step-arrow">↗</span></article>
+          </div>
+        </section>
+
+        <section class="pricing-section section-container" id="pricing">
+          <div class="pricing-copy"><span class="trust-kicker">KEEP THE CONVERSATION GOING</span><h2>More minutes.<br /><em>Less interruption.</em></h2><p>Try UMe free, or make every week ad-free and easy.</p></div>
+          <div class="price-options">
+            <button class="price-card ad-price" id="price-ad-button"><span class="option-icon">▶</span><span class="price-main"><strong>10 free minutes</strong><small>Watch one short ad</small></span><span class="option-arrow">→</span></button>
+            <button class="price-card premium-price" id="upgrade-button"><span class="popular-badge">MOST POPULAR</span><span class="option-icon premium-icon">✦</span><span class="price-main"><strong>₹199 <small>/ week</small></strong><small>No ads · unlimited chats</small></span><span class="option-arrow">→</span></button>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer section-container"><span class="footer-brand">UMe</span><span>Meet gently. Stay curious.</span><div><a href="#safety">Safety</a><a href="#pricing">Pricing</a><a href="#top">Back to top ↑</a></div></footer>
+    </div>
+
+    <div class="modal-backdrop" id="ad-modal" role="dialog" aria-modal="true" aria-labelledby="ad-modal-title" hidden>
+      <div class="modal-card">
+        <button class="modal-close" data-close-modal="ad-modal" aria-label="Close">×</button>
+        <div class="modal-symbol ad-symbol">▶</div>
+        <span class="trust-kicker">ONE SHORT AD</span>
+        <h2 id="ad-modal-title">Unlock 10 minutes of UMe</h2>
+        <p>Watch a quick sponsor message, then you’re free to find a new conversation for the next 10 minutes.</p>
+        <div class="ad-progress-wrap" id="ad-progress-wrap" hidden><div class="ad-progress"><span id="ad-progress-bar"></span></div><span id="ad-progress-label">Playing sponsor message…</span></div>
+        <button class="primary-button full" id="watch-ad-confirm"><span>▶</span> Watch ad to unlock</button>
+        <small class="modal-footnote">You can skip or stop at any time.</small>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="upgrade-modal" role="dialog" aria-modal="true" aria-labelledby="upgrade-modal-title" hidden>
+      <div class="modal-card upgrade-card">
+        <button class="modal-close" data-close-modal="upgrade-modal" aria-label="Close">×</button>
+        <div class="modal-symbol premium-symbol">✦</div>
+        <span class="trust-kicker">UMe PLUS</span>
+        <h2 id="upgrade-modal-title">Keep the good conversations flowing.</h2>
+        <p>Go ad-free for one week and get unlimited matching, priority connection, and a calmer way to meet.</p>
+        <div class="perks"><span>✓ No ads</span><span>✓ Unlimited chats</span><span>✓ Priority matching</span></div>
+        <button class="primary-button full" id="premium-confirm">Start UMe Plus · ₹199 / week</button>
+        <small class="modal-footnote">Demo checkout · no payment is collected.</small>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-dot"></span><span id="toast-message">You’re ready to meet.</span></div>
+    <script src="./app.js"></script>
+  </body>
+</html>
