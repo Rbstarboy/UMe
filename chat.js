@@ -23,6 +23,10 @@ let peerConnection;
 let currentPeerId = null;
 let localStream = null;
 let pendingCandidates = [];
+let roomSubscribed = false;
+let makingOffer = false;
+let ignoreOffer = false;
+let isSettingRemoteAnswerPending = false;
 let realtimeReady = false;
 let fallbackMode = false;
 const skippedPeers = new Set();
@@ -111,6 +115,10 @@ function closePeerConnection() {
   remoteVideo.classList.remove('is-live');
   remoteStage.classList.remove('live-video');
   pendingCandidates = [];
+  roomSubscribed = false;
+  makingOffer = false;
+  ignoreOffer = false;
+  isSettingRemoteAnswerPending = false;
 }
 
 function leaveRoom() {
@@ -136,7 +144,7 @@ function choosePeer(ids) {
 }
 
 async function sendSignal(payload) {
-  if (!roomChannel) return;
+  if (!roomChannel || !roomSubscribed || !currentPeerId) return;
   await roomChannel.send({ type: 'broadcast', event: 'signal', payload: { from: clientId, ...payload } });
 }
 
@@ -169,20 +177,35 @@ function createPeerConnection(peerId) {
 }
 
 async function createOffer() {
-  if (!currentPeerId || !roomChannel) return;
+  if (!currentPeerId || !roomChannel || !roomSubscribed || makingOffer) return;
   const connection = createPeerConnection(currentPeerId);
   if (connection.signalingState !== 'stable') return;
-  const offer = await connection.createOffer();
-  await connection.setLocalDescription(offer);
-  await sendSignal({ description: connection.localDescription });
+  try {
+    makingOffer = true;
+    const offer = await connection.createOffer();
+    await connection.setLocalDescription(offer);
+    await sendSignal({ description: connection.localDescription });
+  } catch (error) {
+    console.warn('WebRTC offer failed', error);
+  } finally {
+    makingOffer = false;
+  }
 }
 
 async function handleSignal(payload) {
   if (!payload || payload.from === clientId || payload.from !== currentPeerId) return;
   const connection = createPeerConnection(currentPeerId);
   if (payload.description) {
-    await connection.setRemoteDescription(payload.description);
-    if (payload.description.type === 'offer') {
+    const description = payload.description;
+    const polite = clientId > currentPeerId;
+    const offerCollision = description.type === 'offer'
+      && (makingOffer || isSettingRemoteAnswerPending || connection.signalingState !== 'stable');
+    if (offerCollision && !polite) return;
+    ignoreOffer = false;
+    isSettingRemoteAnswerPending = description.type === 'answer';
+    await connection.setRemoteDescription(description);
+    isSettingRemoteAnswerPending = false;
+    if (description.type === 'offer') {
       const answer = await connection.createAnswer();
       await connection.setLocalDescription(answer);
       await sendSignal({ description: connection.localDescription });
@@ -212,14 +235,16 @@ async function joinRoom(peerId) {
     await roomChannel.send({ type: 'broadcast', event: 'hello-ack', payload: { from: clientId } });
   });
   roomChannel.on('broadcast', { event: 'hello-ack' }, ({ payload }) => {
-    if (payload?.from !== currentPeerId || clientId > currentPeerId) return;
+    if (payload?.from !== currentPeerId || clientId > currentPeerId || !localStream) return;
     createOffer().catch(() => setConnectionState('Trying to connect…'));
   });
   roomChannel.subscribe(async (status) => {
     if (status !== 'SUBSCRIBED') return;
-    setConnectionState('Connected', true);
+    roomSubscribed = true;
+    setConnectionState('Matched — turn on camera');
     createPeerConnection(peerId);
     await roomChannel.send({ type: 'broadcast', event: 'hello', payload: { from: clientId } });
+    if (localStream) createOffer();
   });
 }
 
@@ -276,7 +301,7 @@ async function enableMedia() {
     localStream.getTracks().forEach((track) => {
       if (!peerConnection.getSenders().some((sender) => sender.track?.kind === track.kind)) peerConnection.addTrack(track, localStream);
     });
-    if (currentPeerId && clientId < currentPeerId) await createOffer();
+    if (currentPeerId) await createOffer();
   }
   return localStream;
 }
