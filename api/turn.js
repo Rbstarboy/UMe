@@ -1,4 +1,5 @@
 const https = require('https');
+const net = require('net');
 
 module.exports = async function handler(request, response) {
   if (request.method !== 'GET') {
@@ -27,12 +28,12 @@ module.exports = async function handler(request, response) {
         'Content-Length': Buffer.byteLength(requestBody),
       },
     };
-    const pinnedIp = process.env.XIRSYS_IP || '134.209.159.89';
-    if (pinnedIp) {
-      requestOptions.agent = new https.Agent({
-        lookup: (_hostname, _options, callback) => callback(null, pinnedIp, 4),
-      });
-    }
+    const configuredIp = process.env.XIRSYS_IP;
+    const pinnedIp = net.isIP(configuredIp) ? configuredIp : '134.209.159.89';
+    requestOptions.agent = new https.Agent({
+      lookup: (_hostname, _options, callback) => callback(null, pinnedIp, 4),
+    });
+
     const upstream = await new Promise((resolve, reject) => {
       const upstreamRequest = https.request(turnUrl, requestOptions, (upstreamResponse) => {
         let responseBody = '';
