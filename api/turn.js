@@ -52,6 +52,7 @@ module.exports = async function handler(request, response) {
         : null;
 
     if (upstream.status < 200 || upstream.status >= 300 || upstream.payload?.s !== 'ok' || !iceServers) {
+      console.error('TURN provider rejected', upstream.status, upstream.payload?.s, upstream.payload?.e || upstream.payload?.error || 'no-details');
       return response.status(502).json({ error: 'TURN provider rejected the request' });
     }
 
