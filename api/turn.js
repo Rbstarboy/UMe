@@ -19,15 +19,21 @@ module.exports = async function handler(request, response) {
     const auth = Buffer.from(`${ident}:${secret}`).toString('base64');
     const turnUrl = `${baseUrl.replace(/\/+$/, '')}/_turn/${encodeURIComponent(channel)}`;
     const requestBody = JSON.stringify({ format: 'urls' });
+    const requestOptions = {
+      method: 'PUT',
+      headers: {
+        Authorization: `Basic ${auth}`,
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(requestBody),
+      },
+    };
+    if (process.env.XIRSYS_IP) {
+      requestOptions.agent = new https.Agent({
+        lookup: (_hostname, _options, callback) => callback(null, process.env.XIRSYS_IP, 4),
+      });
+    }
     const upstream = await new Promise((resolve, reject) => {
-      const upstreamRequest = https.request(turnUrl, {
-        method: 'PUT',
-        headers: {
-          Authorization: `Basic ${auth}`,
-          'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(requestBody),
-        },
-      }, (upstreamResponse) => {
+      const upstreamRequest = https.request(turnUrl, requestOptions, (upstreamResponse) => {
         let responseBody = '';
         upstreamResponse.setEncoding('utf8');
         upstreamResponse.on('data', (chunk) => { responseBody += chunk; });
