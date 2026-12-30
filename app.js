@@ -82,21 +82,11 @@ function playAd() {
   }, 380);
 }
 
-function goPremium() {
-  hasPremium = true;
-  hasTenMinutes = true;
-  closeModal(upgradeModal);
-  document.querySelector('#upgrade-button .price-main > small').textContent = 'Active · unlimited chats';
-  document.querySelector('#upgrade-button').classList.add('premium-active');
-  showToast('UMe Plus is active — no ads, just conversations.');
-}
-
 adButton.addEventListener('click', showAdModal);
 document.querySelector('#price-ad-button').addEventListener('click', showAdModal);
 startButton.addEventListener('click', startMatch);
 watchAdConfirm.addEventListener('click', playAd);
 document.querySelector('#upgrade-button').addEventListener('click', () => openModal(upgradeModal));
-premiumConfirm.addEventListener('click', goPremium);
 
 skipButton.addEventListener('click', () => {
   if (!activeMatch) {
