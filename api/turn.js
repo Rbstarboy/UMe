@@ -31,7 +31,12 @@ module.exports = async function handler(request, response) {
     const configuredIp = process.env.XIRSYS_IP;
     const pinnedIp = net.isIP(configuredIp) ? configuredIp : '134.209.159.89';
     requestOptions.agent = new https.Agent({
-      lookup: (_hostname, _options, callback) => callback(null, pinnedIp, 4),
+      lookup: (_hostname, options, callback) => {
+        if (options && options.all) {
+          return callback(null, [{ address: pinnedIp, family: 4 }]);
+        }
+        return callback(null, pinnedIp, 4);
+      },
     });
 
     const upstream = await new Promise((resolve, reject) => {
