@@ -44,6 +44,7 @@
           <div class="video-room">
             <div class="remote-stage">
               <div class="ambient-orb orb-a"></div><div class="ambient-orb orb-b"></div>
+              <video class="stage-video" id="remote-video" autoplay playsinline></video>
               <div class="stage-topline"><span class="connection-chip"><i></i> Connected</span><span id="remote-location">Pune, India · 2 km away</span></div>
               <div class="remote-person person-stranger large-person"><span class="person-face"></span><span class="person-body"></span></div>
               <div class="remote-nameplate"><strong id="remote-name">Aarav</strong><span id="remote-interest">Film nerd · chai enthusiast</span></div>
@@ -51,6 +52,7 @@
             </div>
             <div class="local-stage">
               <div class="local-stage-top"><span>You</span><span class="camera-off-label" id="local-camera-label">Camera off</span></div>
+              <video class="stage-video" id="local-video" autoplay playsinline muted></video>
               <div class="abstract-person person-you"><span class="person-face"></span><span class="person-body"></span></div>
               <div class="local-stage-bottom"><span class="local-status-dot"></span> You’re private</div>
             </div>
@@ -93,6 +95,6 @@
     </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-dot"></span><span id="toast-message">You’re connected — say hey 👋</span></div>
-    <script src="./chat.js"></script>
+    <script type="module" src="./chat.js"></script>
   </body>
 </html>

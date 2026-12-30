@@ -1,16 +1,30 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const SUPABASE_URL = 'https://sifqrfikosbbgsjnpctt.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_u3QogFAkmT1I92Qzh-lklw_Jqz9c2Le';
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
 const params = new URLSearchParams(window.location.search);
 const isPlus = params.get('plus') === 'true';
 const initialMinutes = Number(params.get('minutes')) || 10;
-
+const clientId = crypto.randomUUID();
 const matchProfiles = [
-  { name: 'Aarav', location: 'Pune, India · 2 km away', interest: 'Film nerd · chai enthusiast', topic: 'Music & late-night thoughts', letter: 'A', reply: 'I keep coming back to old Hindi soundtracks. What’s on your repeat list?' },
-  { name: 'Mira', location: 'Bengaluru, India · 7 km away', interest: 'Illustrator · weekend explorer', topic: 'Places worth getting lost in', letter: 'M', reply: 'I’m planning a tiny coastal trip soon. What place surprised you the most?' },
-  { name: 'Noah', location: 'Singapore · 3,900 km away', interest: 'Home cook · curious human', topic: 'The best comfort food', letter: 'N', reply: 'Mine is definitely noodles at midnight. What food fixes a bad day for you?' },
+  { name: 'Aarav', location: 'Pune, India · 2 km away', interest: 'Film nerd · chai enthusiast', topic: 'Music & late-night thoughts', letter: 'A' },
+  { name: 'Mira', location: 'Bengaluru, India · 7 km away', interest: 'Illustrator · weekend explorer', topic: 'Places worth getting lost in', letter: 'M' },
+  { name: 'Noah', location: 'Singapore · 3,900 km away', interest: 'Home cook · curious human', topic: 'The best comfort food', letter: 'N' },
 ];
 
 let profileIndex = 0;
 let remainingSeconds = isPlus ? null : initialMinutes * 60;
 let toastHandle;
+let lobbyChannel;
+let roomChannel;
+let peerConnection;
+let currentPeerId = null;
+let localStream = null;
+let realtimeReady = false;
+let fallbackMode = false;
+const skippedPeers = new Set();
 
 const sessionState = document.querySelector('#session-state');
 const sessionMode = document.querySelector('#session-mode');
@@ -23,6 +37,11 @@ const roomTopic = document.querySelector('#room-topic');
 const conversation = document.querySelector('#conversation');
 const toast = document.querySelector('#toast');
 const toastMessage = document.querySelector('#toast-message');
+const remoteVideo = document.querySelector('#remote-video');
+const localVideo = document.querySelector('#local-video');
+const remoteStage = document.querySelector('.remote-stage');
+const localStage = document.querySelector('.local-stage');
+const connectionChip = document.querySelector('.connection-chip');
 
 function showToast(message, duration = 3000) {
   toastMessage.textContent = message;
@@ -48,11 +67,17 @@ function setTimer() {
   if (remainingSeconds <= 60) timer.style.color = 'var(--coral-soft)';
 }
 
+function setConnectionState(label, connected = false) {
+  connectionChip.innerHTML = `<i></i> ${label}`;
+  sessionState.textContent = connected ? 'Session active' : label;
+}
+
 function endSession() {
   sessionState.textContent = 'Session ended';
   document.querySelector('.session-pill').classList.add('session-ended');
   document.querySelectorAll('.room-control, #next-button, #message-input, .message-form button').forEach((control) => { control.disabled = true; });
   timerCaption.textContent = 'Your free time is up';
+  leaveRoom();
   showToast('Your free time is up. Watch another ad to chat again.', 5500);
 }
 
@@ -74,19 +99,157 @@ function addMessage(kind, name, text, letter) {
   conversation.scrollTop = conversation.scrollHeight;
 }
 
-function nextMatch() {
-  profileIndex = (profileIndex + 1) % matchProfiles.length;
-  const profile = matchProfiles[profileIndex];
-  sessionState.textContent = 'Finding someone…';
-  document.querySelector('.connection-chip').innerHTML = '<i></i> Connecting';
-  showToast('Looking for a fresh conversation…', 1100);
-  setTimeout(() => {
-    renderProfile(profile);
-    document.querySelector('.connection-chip').innerHTML = '<i></i> Connected';
-    sessionState.textContent = 'Session active';
-    addMessage('stranger', profile.name, profile.reply, profile.letter);
-    showToast(`${profile.name} is here — say hey 👋`);
-  }, 750);
+function closePeerConnection() {
+  if (peerConnection) {
+    peerConnection.ontrack = null;
+    peerConnection.onicecandidate = null;
+    peerConnection.close();
+    peerConnection = null;
+  }
+  remoteVideo.srcObject = null;
+  remoteVideo.classList.remove('is-live');
+  remoteStage.classList.remove('live-video');
+}
+
+function leaveRoom() {
+  closePeerConnection();
+  if (roomChannel) {
+    supabase.removeChannel(roomChannel);
+    roomChannel = null;
+  }
+  currentPeerId = null;
+}
+
+function presenceIds() {
+  if (!lobbyChannel) return [];
+  return Object.keys(lobbyChannel.presenceState()).sort();
+}
+
+function choosePeer(ids) {
+  const eligible = ids.filter((id) => id === clientId || !skippedPeers.has(id));
+  const index = eligible.indexOf(clientId);
+  if (index < 0) return null;
+  const peerIndex = index % 2 === 0 ? index + 1 : index - 1;
+  return eligible[peerIndex] || null;
+}
+
+async function sendSignal(payload) {
+  if (!roomChannel) return;
+  await roomChannel.send({ type: 'broadcast', event: 'signal', payload: { from: clientId, ...payload } });
+}
+
+function createPeerConnection(peerId) {
+  if (peerConnection) return peerConnection;
+  peerConnection = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  if (localStream) localStream.getTracks().forEach((track) => peerConnection.addTrack(track, localStream));
+  peerConnection.ontrack = (event) => {
+    remoteVideo.srcObject = event.streams[0];
+    remoteVideo.classList.add('is-live');
+    remoteStage.classList.add('live-video');
+  };
+  peerConnection.onicecandidate = (event) => { if (event.candidate) sendSignal({ candidate: event.candidate }); };
+  peerConnection.onconnectionstatechange = () => {
+    if (peerConnection.connectionState === 'connected') setConnectionState('Connected', true);
+    if (['failed', 'disconnected'].includes(peerConnection.connectionState)) setConnectionState('Connection unstable');
+  };
+  return peerConnection;
+}
+
+async function createOffer() {
+  if (!currentPeerId || !roomChannel) return;
+  const connection = createPeerConnection(currentPeerId);
+  if (connection.signalingState !== 'stable') return;
+  const offer = await connection.createOffer();
+  await connection.setLocalDescription(offer);
+  await sendSignal({ description: connection.localDescription });
+}
+
+async function handleSignal(payload) {
+  if (!payload || payload.from === clientId || payload.from !== currentPeerId) return;
+  const connection = createPeerConnection(currentPeerId);
+  if (payload.description) {
+    await connection.setRemoteDescription(payload.description);
+    if (payload.description.type === 'offer') {
+      const answer = await connection.createAnswer();
+      await connection.setLocalDescription(answer);
+      await sendSignal({ description: connection.localDescription });
+    }
+  } else if (payload.candidate) {
+    try { await connection.addIceCandidate(payload.candidate); } catch (error) { console.warn('ICE candidate ignored', error); }
+  }
+}
+
+async function joinRoom(peerId) {
+  currentPeerId = peerId;
+  const roomId = `ume-room-${[clientId, peerId].sort().join('-')}`;
+  roomChannel = supabase.channel(roomId, { config: { broadcast: { self: false } } });
+  roomChannel.on('broadcast', { event: 'signal' }, ({ payload }) => handleSignal(payload));
+  roomChannel.on('broadcast', { event: 'chat' }, ({ payload }) => {
+    if (payload?.from !== clientId && payload?.text) addMessage('stranger', 'Someone new', payload.text, 'U');
+  });
+  roomChannel.subscribe(async (status) => {
+    if (status !== 'SUBSCRIBED') return;
+    setConnectionState('Connected', true);
+    createPeerConnection(peerId);
+    if (clientId < peerId) setTimeout(() => createOffer().catch(() => {}), 250);
+  });
+}
+
+function syncPresence() {
+  if (!realtimeReady) return;
+  const peerId = choosePeer(presenceIds());
+  if (!peerId) {
+    if (currentPeerId) leaveRoom();
+    setConnectionState('Waiting for someone…');
+    remoteName.textContent = 'Looking for someone new';
+    remoteLocation.textContent = 'Your next conversation is close';
+    return;
+  }
+  if (currentPeerId === peerId) return;
+  if (currentPeerId) leaveRoom();
+  renderProfile({ name: 'Someone new', location: 'Somewhere in the world', interest: 'A curious human · ready to chat', topic: 'What are you into today?', letter: 'U' });
+  joinRoom(peerId).catch(() => setConnectionState('Trying to connect…'));
+}
+
+async function startRealtime() {
+  lobbyChannel = supabase.channel('ume-lobby', { config: { presence: { key: clientId } } });
+  lobbyChannel.on('presence', { event: 'sync' }, syncPresence);
+  lobbyChannel.subscribe(async (status) => {
+    if (status === 'SUBSCRIBED') {
+      realtimeReady = true;
+      await lobbyChannel.track({ online_at: new Date().toISOString(), client: 'web' });
+      setConnectionState('Looking for someone…');
+      syncPresence();
+    } else if (['CHANNEL_ERROR', 'TIMED_OUT'].includes(status)) {
+      startFallbackMode();
+    }
+  });
+}
+
+function startFallbackMode() {
+  if (fallbackMode) return;
+  fallbackMode = true;
+  realtimeReady = false;
+  setConnectionState('Preview mode', true);
+  renderProfile(matchProfiles[profileIndex]);
+  showToast('Live matching is connecting — preview mode is active.', 4500);
+}
+
+async function enableMedia() {
+  if (localStream) return localStream;
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access is not supported in this browser.');
+  localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  localVideo.srcObject = localStream;
+  if (document.querySelector('#camera-toggle').classList.contains('is-off')) localStream.getVideoTracks().forEach((track) => { track.enabled = false; });
+  localVideo.classList.add('is-live');
+  localStage.classList.add('live-video');
+  if (peerConnection) {
+    localStream.getTracks().forEach((track) => {
+      if (!peerConnection.getSenders().some((sender) => sender.track?.kind === track.kind)) peerConnection.addTrack(track, localStream);
+    });
+    if (currentPeerId && clientId < currentPeerId) await createOffer();
+  }
+  return localStream;
 }
 
 function toggleRoomControl(button, onLabel, offLabel) {
@@ -96,32 +259,58 @@ function toggleRoomControl(button, onLabel, offLabel) {
   return isOff;
 }
 
+function nextMatch() {
+  if (fallbackMode || !realtimeReady) {
+    profileIndex = (profileIndex + 1) % matchProfiles.length;
+    renderProfile(matchProfiles[profileIndex]);
+    showToast('New preview match found — say hey 👋');
+    return;
+  }
+  if (currentPeerId) skippedPeers.add(currentPeerId);
+  leaveRoom();
+  setConnectionState('Finding someone…');
+  showToast('Looking for a fresh conversation…', 1400);
+  syncPresence();
+}
+
 document.querySelector('#next-button').addEventListener('click', nextMatch);
-document.querySelector('#end-button').addEventListener('click', () => { window.location.href = './index.html'; });
+document.querySelector('#end-button').addEventListener('click', () => { leaveRoom(); window.location.href = './index.html'; });
 document.querySelector('#report-button').addEventListener('click', () => showToast('Thanks — this match has been reported.'));
 
-document.querySelector('#mic-toggle').addEventListener('click', (event) => {
-  const off = toggleRoomControl(event.currentTarget, 'Turn microphone on', 'Mute microphone');
-  showToast(off ? 'Microphone muted.' : 'Microphone is on.');
+document.querySelector('#mic-toggle').addEventListener('click', async (event) => {
+  try {
+    await enableMedia();
+    const off = toggleRoomControl(event.currentTarget, 'Turn microphone on', 'Mute microphone');
+    localStream.getAudioTracks().forEach((track) => { track.enabled = !off; });
+    showToast(off ? 'Microphone muted.' : 'Microphone is on.');
+  } catch (error) { showToast(error.message); }
 });
-document.querySelector('#camera-toggle').addEventListener('click', (event) => {
-  const off = toggleRoomControl(event.currentTarget, 'Turn camera on', 'Turn camera off');
-  document.querySelector('#local-camera-label').textContent = off ? 'Camera off' : 'Camera on';
-  showToast(off ? 'Camera is off.' : 'Camera is on.');
+
+document.querySelector('#camera-toggle').addEventListener('click', async (event) => {
+  try {
+    await enableMedia();
+    const off = toggleRoomControl(event.currentTarget, 'Turn camera on', 'Turn camera off');
+    localStream.getVideoTracks().forEach((track) => { track.enabled = !off; });
+    document.querySelector('#local-camera-label').textContent = off ? 'Camera off' : 'Camera on';
+    showToast(off ? 'Camera is off.' : 'Camera is on.');
+  } catch (error) { showToast(error.message); }
 });
+
 document.querySelector('#speaker-toggle').addEventListener('click', (event) => {
   const off = toggleRoomControl(event.currentTarget, 'Turn speaker on', 'Turn speaker off');
+  remoteVideo.muted = off;
   showToast(off ? 'Speaker muted.' : 'Speaker is on.');
 });
 
-document.querySelector('#message-form').addEventListener('submit', (event) => {
+document.querySelector('#message-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const input = document.querySelector('#message-input');
   const message = input.value.trim();
   if (!message) return;
   addMessage('you', 'You', message, 'Y');
   input.value = '';
-  setTimeout(() => addMessage('stranger', matchProfiles[profileIndex].name, 'That’s a good one — tell me more.', matchProfiles[profileIndex].letter), 650);
+  if (roomChannel && currentPeerId) await roomChannel.send({ type: 'broadcast', event: 'chat', payload: { from: clientId, text: message } });
+  else setTimeout(() => addMessage('stranger', matchProfiles[profileIndex].name, 'That’s a good one — tell me more.', matchProfiles[profileIndex].letter), 650);
 });
 
 document.querySelector('#theme-toggle').addEventListener('click', () => {
@@ -137,3 +326,5 @@ setInterval(() => {
   setTimer();
   if (remainingSeconds === 0) endSession();
 }, 1000);
+
+startRealtime().catch((error) => { console.warn('Supabase realtime unavailable', error); startFallbackMode(); });
