@@ -18,7 +18,7 @@ module.exports = async function handler(request, response) {
   try {
     const auth = Buffer.from(`${ident}:${secret}`).toString('base64');
     const turnUrl = `${baseUrl.replace(/\/+$/, '')}/_turn/${encodeURIComponent(channel)}`;
-    const requestBody = JSON.stringify({ format: 'urls', expire: 600 });
+    const requestBody = JSON.stringify({ format: 'urls' });
     const upstream = await new Promise((resolve, reject) => {
       const upstreamRequest = https.request(turnUrl, {
         method: 'PUT',
