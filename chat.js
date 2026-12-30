@@ -83,6 +83,7 @@ function endSession() {
   document.querySelectorAll('.room-control, #next-button, #message-input, .message-form button').forEach((control) => { control.disabled = true; });
   timerCaption.textContent = 'Your free time is up';
   leaveRoom();
+  stopRealtime();
   showToast('Your free time is up. Watch another ad to chat again.', 5500);
 }
 
@@ -128,6 +129,14 @@ function leaveRoom() {
     roomChannel = null;
   }
   currentPeerId = null;
+}
+
+function stopRealtime() {
+  if (lobbyChannel) {
+    supabase.removeChannel(lobbyChannel);
+    lobbyChannel = null;
+  }
+  realtimeReady = false;
 }
 
 function presenceIds() {
@@ -328,7 +337,7 @@ function nextMatch() {
 }
 
 document.querySelector('#next-button').addEventListener('click', nextMatch);
-document.querySelector('#end-button').addEventListener('click', () => { leaveRoom(); window.location.href = './index.html'; });
+document.querySelector('#end-button').addEventListener('click', () => { leaveRoom(); stopRealtime(); window.location.href = './index.html'; });
 document.querySelector('#report-button').addEventListener('click', () => showToast('Thanks — this match has been reported.'));
 
 document.querySelector('#mic-toggle').addEventListener('click', async (event) => {
@@ -373,6 +382,7 @@ document.querySelector('#theme-toggle').addEventListener('click', () => {
 });
 
 if (isPlus) document.querySelector('.session-pill').classList.add('plus-session');
+window.addEventListener('pagehide', stopRealtime);
 setTimer();
 setInterval(() => {
   if (remainingSeconds === null || remainingSeconds <= 0) return;
