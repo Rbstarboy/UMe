@@ -224,13 +224,13 @@ function createPeerConnection(peerId) {
   peerConnection.onconnectionstatechange = () => {
     if (peerConnection.connectionState === 'connected') setConnectionState('Connected', true);
     if (['failed', 'disconnected'].includes(peerConnection.connectionState)) setConnectionState('Connection unstable');
-    scheduleReconnect();
+        if (['failed', 'disconnected'].includes(peerConnection.connectionState)) scheduleReconnect();
   };
   peerConnection.oniceconnectionstatechange = () => {
     const state = peerConnection?.iceConnectionState;
     if (['connected', 'completed'].includes(state)) setConnectionState('Connected', true);
     if (['failed', 'disconnected'].includes(state)) setConnectionState('Connection unstable');
-    scheduleReconnect();
+        if (['failed', 'disconnected'].includes(state)) scheduleReconnect();
   };
   return peerConnection;
 }
