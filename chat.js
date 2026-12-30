@@ -36,9 +36,9 @@ let iceServers = [
 const mediaConstraints = {
   audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
   video: {
-    width: { ideal: 640, max: 960 },
-    height: { ideal: 480, max: 540 },
-    frameRate: { ideal: 24, max: 30 },
+        width: { ideal: 3840, max: 3840 },
+        height: { ideal: 2160, max: 2160 },
+        frameRate: { ideal: 30, max: 60 },
     facingMode: { ideal: 'user' },
   },
 };
@@ -208,15 +208,22 @@ function createPeerConnection(peerId) {
   return peerConnection;
 }
 
-async function tuneVideoSenders(connection) {
+function getPreferredVideoBitrate() {
+  const network = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const downlink = Number(network?.downlink) || 0;
+  if (!network || downlink >= 8) return 8000000;
+  if (downlink >= 3) return 3500000;
+  return 1200000;
+}
+    async function tuneVideoSenders(connection) {
   const sender = connection?.getSenders?.().find((item) => item.track?.kind === 'video');
   if (!sender?.setParameters) return;
   try {
     const parameters = sender.getParameters();
     parameters.degradationPreference = 'maintain-framerate';
     parameters.encodings = parameters.encodings?.length ? parameters.encodings : [{}];
-    parameters.encodings[0].maxBitrate = 850000;
-    parameters.encodings[0].maxFramerate = 24;
+    parameters.encodings[0].maxBitrate = getPreferredVideoBitrate();
+    parameters.encodings[0].maxFramerate = 30;
     await sender.setParameters(parameters);
   } catch (error) {
     console.debug('Video sender tuning skipped', error);
