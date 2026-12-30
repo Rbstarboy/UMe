@@ -1,3 +1,5 @@
+const https = require('https');
+
 module.exports = async function handler(request, response) {
   if (request.method !== 'GET') {
     response.setHeader('Allow', 'GET');
@@ -16,30 +18,48 @@ module.exports = async function handler(request, response) {
   try {
     const auth = Buffer.from(`${ident}:${secret}`).toString('base64');
     const turnUrl = `${baseUrl.replace(/\/+$/, '')}/_turn/${encodeURIComponent(channel)}`;
-    const turnResponse = await fetch(turnUrl, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Basic ${auth}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ format: 'urls', expire: 600 }),
+    const requestBody = JSON.stringify({ format: 'urls', expire: 600 });
+    const upstream = await new Promise((resolve, reject) => {
+      const upstreamRequest = https.request(turnUrl, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Basic ${auth}`,
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(requestBody),
+        },
+      }, (upstreamResponse) => {
+        let responseBody = '';
+        upstreamResponse.setEncoding('utf8');
+        upstreamResponse.on('data', (chunk) => { responseBody += chunk; });
+        upstreamResponse.on('end', () => {
+          try {
+            resolve({ status: upstreamResponse.statusCode || 0, payload: JSON.parse(responseBody) });
+          } catch (error) {
+            reject(new Error(`Xirsys returned invalid JSON (${upstreamResponse.statusCode || 0})`));
+          }
+        });
+      });
+      upstreamRequest.on('error', reject);
+      upstreamRequest.write(requestBody);
+      upstreamRequest.end();
     });
-    const payload = await turnResponse.json();
-    const providerIceServers = payload?.v?.iceServers;
+
+    const providerIceServers = upstream.payload?.v?.iceServers;
     const iceServers = Array.isArray(providerIceServers)
       ? providerIceServers
       : providerIceServers && typeof providerIceServers === 'object'
         ? [providerIceServers]
         : null;
 
-    if (!turnResponse.ok || payload?.s !== 'ok' || !iceServers) {
+    if (upstream.status < 200 || upstream.status >= 300 || upstream.payload?.s !== 'ok' || !iceServers) {
       return response.status(502).json({ error: 'TURN provider rejected the request' });
     }
 
     response.setHeader('Cache-Control', 'no-store');
     return response.status(200).json({ iceServers });
   } catch (error) {
-    console.error('TURN provider unavailable', error instanceof Error ? error.message : String(error));
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('TURN provider unavailable', message);
     return response.status(502).json({ error: 'TURN provider unavailable' });
   }
 };
