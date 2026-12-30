@@ -1,3 +1,4 @@
+
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const SUPABASE_URL = 'https://sifqrfikosbbgsjnpctt.supabase.co';
@@ -32,6 +33,16 @@ let iceServers = [
   { urls: 'stun:stun1.l.google.com:19302' },
   { urls: 'stun:global.stun.twilio.com:3478' },
 ];
+const mediaConstraints = {
+  audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+  video: {
+    width: { ideal: 640, max: 960 },
+    height: { ideal: 480, max: 540 },
+    frameRate: { ideal: 24, max: 30 },
+    facingMode: { ideal: 'user' },
+  },
+};
+
 let realtimeReady = false;
 let fallbackMode = false;
 const skippedPeers = new Set();
@@ -177,6 +188,8 @@ function createPeerConnection(peerId) {
     iceServers,
   });
   if (localStream) localStream.getTracks().forEach((track) => peerConnection.addTrack(track, localStream));
+  tuneVideoSenders(peerConnection);
+
   peerConnection.ontrack = (event) => {
     remoteVideo.srcObject = event.streams[0];
     remoteVideo.classList.add('is-live');
@@ -193,6 +206,21 @@ function createPeerConnection(peerId) {
     if (['failed', 'disconnected'].includes(state)) setConnectionState('Connection unstable');
   };
   return peerConnection;
+}
+
+async function tuneVideoSenders(connection) {
+  const sender = connection?.getSenders?.().find((item) => item.track?.kind === 'video');
+  if (!sender?.setParameters) return;
+  try {
+    const parameters = sender.getParameters();
+    parameters.degradationPreference = 'maintain-framerate';
+    parameters.encodings = parameters.encodings?.length ? parameters.encodings : [{}];
+    parameters.encodings[0].maxBitrate = 850000;
+    parameters.encodings[0].maxFramerate = 24;
+    await sender.setParameters(parameters);
+  } catch (error) {
+    console.debug('Video sender tuning skipped', error);
+  }
 }
 
 async function createOffer() {
@@ -312,15 +340,19 @@ function startFallbackMode() {
 async function enableMedia() {
   if (localStream) return localStream;
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access is not supported in this browser.');
-  localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  localStream = await navigator.mediaDevices.getUserMedia(mediaConstraints);
   localVideo.srcObject = localStream;
   if (document.querySelector('#camera-toggle').classList.contains('is-off')) localStream.getVideoTracks().forEach((track) => { track.enabled = false; });
   localVideo.classList.add('is-live');
+  await tuneVideoSenders(peerConnection);
+
   localStage.classList.add('live-video');
   if (peerConnection) {
     localStream.getTracks().forEach((track) => {
       if (!peerConnection.getSenders().some((sender) => sender.track?.kind === track.kind)) peerConnection.addTrack(track, localStream);
     });
+    await tuneVideoSenders(peerConnection);
+
     if (currentPeerId) await createOffer();
   }
   return localStream;
