@@ -28,6 +28,8 @@ let roomSubscribed = false;
 let makingOffer = false;
 let ignoreOffer = false;
 let isSettingRemoteAnswerPending = false;
+let reconnectTimer;
+let reconnectAttempt = 0;
 let iceServers = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
@@ -148,7 +150,8 @@ function closePeerConnection() {
 }
 
 function leaveRoom() {
-  closePeerConnection();
+    clearReconnectTimer();
+closePeerConnection();
   if (roomChannel) {
     supabase.removeChannel(roomChannel);
     roomChannel = null;
@@ -159,7 +162,8 @@ function leaveRoom() {
 function stopRealtime() {
   if (lobbyChannel) {
     supabase.removeChannel(lobbyChannel);
-    lobbyChannel = null;
+      clearReconnectTimer();
+lobbyChannel = null;
   }
   realtimeReady = false;
 }
@@ -182,6 +186,27 @@ async function sendSignal(payload) {
   await roomChannel.send({ type: 'broadcast', event: 'signal', payload: { from: clientId, ...payload } });
 }
 
+function clearReconnectTimer() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+}
+
+function scheduleReconnect() {
+  if (!currentPeerId || reconnectTimer) return;
+  const retryPeerId = currentPeerId;
+  const delay = Math.min(1500 * (2 ** reconnectAttempt), 8000);
+  reconnectAttempt = Math.min(reconnectAttempt + 1, 4);
+  setConnectionState('Reconnecting…');
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (currentPeerId !== retryPeerId) return;
+    leaveRoom();
+    syncPresence();
+  }, delay);
+}
+
 function createPeerConnection(peerId) {
   if (peerConnection) return peerConnection;
   peerConnection = new RTCPeerConnection({
@@ -199,11 +224,13 @@ function createPeerConnection(peerId) {
   peerConnection.onconnectionstatechange = () => {
     if (peerConnection.connectionState === 'connected') setConnectionState('Connected', true);
     if (['failed', 'disconnected'].includes(peerConnection.connectionState)) setConnectionState('Connection unstable');
+    scheduleReconnect();
   };
   peerConnection.oniceconnectionstatechange = () => {
     const state = peerConnection?.iceConnectionState;
     if (['connected', 'completed'].includes(state)) setConnectionState('Connected', true);
     if (['failed', 'disconnected'].includes(state)) setConnectionState('Connection unstable');
+    scheduleReconnect();
   };
   return peerConnection;
 }
