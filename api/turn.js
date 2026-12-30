@@ -39,6 +39,7 @@ module.exports = async function handler(request, response) {
     response.setHeader('Cache-Control', 'no-store');
     return response.status(200).json({ iceServers });
   } catch (error) {
+    console.error('TURN provider unavailable', error instanceof Error ? error.message : String(error));
     return response.status(502).json({ error: 'TURN provider unavailable' });
   }
 };
