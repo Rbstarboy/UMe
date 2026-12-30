@@ -27,6 +27,11 @@ let roomSubscribed = false;
 let makingOffer = false;
 let ignoreOffer = false;
 let isSettingRemoteAnswerPending = false;
+let iceServers = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:global.stun.twilio.com:3478' },
+];
 let realtimeReady = false;
 let fallbackMode = false;
 const skippedPeers = new Set();
@@ -47,6 +52,15 @@ const localVideo = document.querySelector('#local-video');
 const remoteStage = document.querySelector('.remote-stage');
 const localStage = document.querySelector('.local-stage');
 const connectionChip = document.querySelector('.connection-chip');
+
+const turnServersPromise = fetch('/api/turn', { cache: 'no-store' })
+  .then(async (response) => {
+    if (!response.ok) throw new Error('TURN server is unavailable');
+    const payload = await response.json();
+    if (!Array.isArray(payload.iceServers) || !payload.iceServers.length) throw new Error('TURN server returned no ICE servers');
+    iceServers = [...iceServers, ...payload.iceServers];
+  })
+  .catch((error) => console.warn('TURN unavailable; using STUN only', error));
 
 function showToast(message, duration = 3000) {
   toastMessage.textContent = message;
@@ -160,11 +174,7 @@ async function sendSignal(payload) {
 function createPeerConnection(peerId) {
   if (peerConnection) return peerConnection;
   peerConnection = new RTCPeerConnection({
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' },
-      { urls: 'stun:global.stun.twilio.com:3478' },
-    ],
+    iceServers,
   });
   if (localStream) localStream.getTracks().forEach((track) => peerConnection.addTrack(track, localStream));
   peerConnection.ontrack = (event) => {
@@ -274,6 +284,7 @@ function syncPresence() {
 }
 
 async function startRealtime() {
+  await turnServersPromise;
   setConnectionState('Connecting…');
   lobbyChannel = supabase.channel('ume-lobby', { config: { presence: { key: clientId } } });
   lobbyChannel.on('presence', { event: 'sync' }, syncPresence);
