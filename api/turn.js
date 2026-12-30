@@ -1,0 +1,35 @@
+module.exports = async function handler(request, response) {
+  if (request.method !== 'GET') {
+    response.setHeader('Allow', 'GET');
+    return response.status(405).json({ error: 'Method not allowed' });
+  }
+
+  const baseUrl = process.env.XIRSYS_URL;
+  const ident = process.env.XIRSYS_IDENT;
+  const secret = process.env.XIRSYS_SECRET;
+  const channel = process.env.XIRSYS_CHANNEL;
+
+  if (!baseUrl || !ident || !secret || !channel) {
+    return response.status(503).json({ error: 'TURN is not configured' });
+  }
+
+  try {
+    const auth = Buffer.from(`${ident}:${secret}`).toString('base64');
+    const turnUrl = `${baseUrl.replace(/\/+$/, '')}/_turn/${encodeURIComponent(channel)}?webrtc=1&expire=600`;
+    const turnResponse = await fetch(turnUrl, {
+      method: 'PUT',
+      headers: { Authorization: `Basic ${auth}` },
+    });
+    const payload = await turnResponse.json();
+    const iceServers = payload?.v?.iceServers;
+
+    if (!turnResponse.ok || payload?.s !== 'ok' || !Array.isArray(iceServers)) {
+      return response.status(502).json({ error: 'TURN provider rejected the request' });
+    }
+
+    response.setHeader('Cache-Control', 'no-store');
+    return response.status(200).json({ iceServers });
+  } catch (error) {
+    return response.status(502).json({ error: 'TURN provider unavailable' });
+  }
+};
