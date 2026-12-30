@@ -27,9 +27,10 @@ module.exports = async function handler(request, response) {
         'Content-Length': Buffer.byteLength(requestBody),
       },
     };
-    if (process.env.XIRSYS_IP) {
+    const pinnedIp = process.env.XIRSYS_IP || '134.209.159.89';
+    if (pinnedIp) {
       requestOptions.agent = new https.Agent({
-        lookup: (_hostname, _options, callback) => callback(null, process.env.XIRSYS_IP, 4),
+        lookup: (_hostname, _options, callback) => callback(null, pinnedIp, 4),
       });
     }
     const upstream = await new Promise((resolve, reject) => {
