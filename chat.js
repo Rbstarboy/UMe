@@ -7,7 +7,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const params = new URLSearchParams(window.location.search);
 const isPlus = params.get('plus') === 'true';
 const initialMinutes = Number(params.get('minutes')) || 10;
-const clientId = crypto.randomUUID();
+const clientId = globalThis.crypto?.randomUUID?.() || `ume-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const matchProfiles = [
   { name: 'Aarav', location: 'Pune, India · 2 km away', interest: 'Film nerd · chai enthusiast', topic: 'Music & late-night thoughts', letter: 'A' },
   { name: 'Mira', location: 'Bengaluru, India · 7 km away', interest: 'Illustrator · weekend explorer', topic: 'Places worth getting lost in', letter: 'M' },
@@ -22,6 +22,7 @@ let roomChannel;
 let peerConnection;
 let currentPeerId = null;
 let localStream = null;
+let pendingCandidates = [];
 let realtimeReady = false;
 let fallbackMode = false;
 const skippedPeers = new Set();
@@ -109,6 +110,7 @@ function closePeerConnection() {
   remoteVideo.srcObject = null;
   remoteVideo.classList.remove('is-live');
   remoteStage.classList.remove('live-video');
+  pendingCandidates = [];
 }
 
 function leaveRoom() {
@@ -140,7 +142,13 @@ async function sendSignal(payload) {
 
 function createPeerConnection(peerId) {
   if (peerConnection) return peerConnection;
-  peerConnection = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  peerConnection = new RTCPeerConnection({
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:global.stun.twilio.com:3478?transport=udp' },
+    ],
+  });
   if (localStream) localStream.getTracks().forEach((track) => peerConnection.addTrack(track, localStream));
   peerConnection.ontrack = (event) => {
     remoteVideo.srcObject = event.streams[0];
@@ -151,6 +159,11 @@ function createPeerConnection(peerId) {
   peerConnection.onconnectionstatechange = () => {
     if (peerConnection.connectionState === 'connected') setConnectionState('Connected', true);
     if (['failed', 'disconnected'].includes(peerConnection.connectionState)) setConnectionState('Connection unstable');
+  };
+  peerConnection.oniceconnectionstatechange = () => {
+    const state = peerConnection?.iceConnectionState;
+    if (['connected', 'completed'].includes(state)) setConnectionState('Connected', true);
+    if (['failed', 'disconnected'].includes(state)) setConnectionState('Connection unstable');
   };
   return peerConnection;
 }
@@ -174,7 +187,14 @@ async function handleSignal(payload) {
       await connection.setLocalDescription(answer);
       await sendSignal({ description: connection.localDescription });
     }
+    for (const candidate of pendingCandidates.splice(0)) {
+      try { await connection.addIceCandidate(candidate); } catch (error) { console.warn('Queued ICE candidate ignored', error); }
+    }
   } else if (payload.candidate) {
+    if (!connection.remoteDescription) {
+      pendingCandidates.push(payload.candidate);
+      return;
+    }
     try { await connection.addIceCandidate(payload.candidate); } catch (error) { console.warn('ICE candidate ignored', error); }
   }
 }
@@ -187,11 +207,19 @@ async function joinRoom(peerId) {
   roomChannel.on('broadcast', { event: 'chat' }, ({ payload }) => {
     if (payload?.from !== clientId && payload?.text) addMessage('stranger', 'Someone new', payload.text, 'U');
   });
+  roomChannel.on('broadcast', { event: 'hello' }, async ({ payload }) => {
+    if (payload?.from !== currentPeerId) return;
+    await roomChannel.send({ type: 'broadcast', event: 'hello-ack', payload: { from: clientId } });
+  });
+  roomChannel.on('broadcast', { event: 'hello-ack' }, ({ payload }) => {
+    if (payload?.from !== currentPeerId || clientId > currentPeerId) return;
+    createOffer().catch(() => setConnectionState('Trying to connect…'));
+  });
   roomChannel.subscribe(async (status) => {
     if (status !== 'SUBSCRIBED') return;
     setConnectionState('Connected', true);
     createPeerConnection(peerId);
-    if (clientId < peerId) setTimeout(() => createOffer().catch(() => {}), 250);
+    await roomChannel.send({ type: 'broadcast', event: 'hello', payload: { from: clientId } });
   });
 }
 
@@ -212,6 +240,7 @@ function syncPresence() {
 }
 
 async function startRealtime() {
+  setConnectionState('Connecting…');
   lobbyChannel = supabase.channel('ume-lobby', { config: { presence: { key: clientId } } });
   lobbyChannel.on('presence', { event: 'sync' }, syncPresence);
   lobbyChannel.subscribe(async (status) => {
